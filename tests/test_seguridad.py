@@ -154,6 +154,7 @@ def test_las_instrucciones_y_herramientas_no_cambian_por_lo_que_diga_el_usuario(
             "buscar_productos",
             "ver_producto",
             "listar_categorias",
+            "buscar_informacion_tienda",
         }
     assert "SYSTEM:" in claude.peticiones[0]["messages"][-1]["content"]
 

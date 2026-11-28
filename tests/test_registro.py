@@ -6,8 +6,13 @@ def nombres(rol: Rol) -> set[str]:
     return {h.nombre for h in herramientas_para(rol)}
 
 
-def test_invitado_solo_ve_el_catalogo() -> None:
-    assert nombres(Rol.INVITADO) == {"buscar_productos", "ver_producto", "listar_categorias"}
+def test_invitado_solo_ve_el_catalogo_y_la_informacion_de_la_tienda() -> None:
+    assert nombres(Rol.INVITADO) == {
+        "buscar_productos",
+        "ver_producto",
+        "listar_categorias",
+        "buscar_informacion_tienda",
+    }
 
 
 def test_cliente_ve_catalogo_y_sus_pedidos() -> None:

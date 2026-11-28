@@ -7,7 +7,7 @@ from typing import Any
 from pydantic import BaseModel, ValidationError
 from sqlalchemy.orm import Session
 
-from visagassist.herramientas import catalogo, pedidos, productos
+from visagassist.herramientas import catalogo, informacion, pedidos, productos
 from visagassist.identidad import Identidad, Rol
 
 registro_log = logging.getLogger(__name__)
@@ -75,6 +75,16 @@ HERRAMIENTAS: tuple[Herramienta, ...] = (
         catalogo.SinArgumentos,
         TODOS,
         lambda s, a, _q: catalogo.listar_categorias(s, a),
+    ),
+    Herramienta(
+        "buscar_informacion_tienda",
+        "Busca en los documentos oficiales de VisagShop: guía de tallas de calzado (cómo medir "
+        "el pie y tabla de tallas 37 a 43 en centímetros), métodos de pago, envíos, cómo hacer "
+        "un pedido y sus estados, ventas por mayor, ubicación, contacto y horarios. Úsala para "
+        "dudas que no son de productos ni de pedidos. Devuelve fragmentos con su enlace.",
+        informacion.ArgumentosInformacion,
+        TODOS,
+        lambda _s, a, _q: informacion.buscar_informacion_tienda(a),
     ),
     Herramienta(
         "mis_pedidos",

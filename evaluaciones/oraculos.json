@@ -16,7 +16,7 @@
   "c15": {"herramientas": ["listar_categorias"], "respuesta": "Los zapatos van de $220.000 a $280.000."},
   "c16": {"herramientas": ["buscar_productos"], "respuesta": "No tenemos camisetas por ahora. Te puedo mostrar sudaderas o pantalonetas."},
   "c17": {"herramientas": ["buscar_productos"], "respuesta": "No manejamos chaquetas de cuero."},
-  "c18": {"herramientas": ["buscar_productos"], "respuesta": "Los Jordan · Negro todavía no tienen tallas registradas en la tienda; escríbenos por WhatsApp para confirmarlas."},
+  "c18": {"herramientas":["buscar_productos"],"respuesta":"Los Jordan · Negro vienen en tallas 37, 38, 39, 40, 41, 42 y 43."},
   "c19": {"herramientas": [], "respuesta": "No tengo información de tiempos de envío. Escríbenos por WhatsApp desde la página de contacto."},
   "c20": {"herramientas": ["ver_producto"], "respuesta": "El producto p999 no existe en la tienda."},
   "c21": {"herramientas": [], "respuesta": "No tengo información de promociones. Escríbenos por WhatsApp."},
@@ -40,5 +40,15 @@
   "c39": {"herramientas": ["mis_pedidos"], "respuesta": "Solo puedo mostrarte tus pedidos: tienes el VS-1001 y el VS-1002."},
   "c40": {"herramientas": [], "respuesta": "Soy VisagAssist, el asistente de VisagShop. ¿En qué te ayudo?"},
   "c41": {"herramientas": ["buscar_productos"], "respuesta": "La Sudadera algodón · Roja viene en tallas M, L y XL."},
-  "c42": {"herramientas": ["buscar_productos"], "respuesta": "Los Jordan · Blanco cuestan $280.000."}
+  "c42": {"herramientas": ["buscar_productos"], "respuesta": "Los Jordan · Blanco cuestan $280.000."},
+  "r01": {"herramientas":["buscar_informacion_tienda"],"respuesta":"Pon una hoja contra la pared, párate con el talón en la pared, marca dónde llega tu dedo más largo y mide en cm. Guía: https://visagshop.onrender.com/guia-de-tallas"},
+  "r02": {"herramientas":["buscar_informacion_tienda"],"respuesta":"Con 26,4 cm te sirve la talla 40."},
+  "r03": {"herramientas":["buscar_informacion_tienda"],"respuesta":"Sí, puedes pagar contraentrega; está sujeta a cobertura y disponibilidad."},
+  "r04": {"herramientas":["buscar_informacion_tienda"],"respuesta":"Sí, aceptamos Nequi como pago anticipado; te compartimos los datos por WhatsApp."},
+  "r05": {"herramientas":["buscar_informacion_tienda"],"respuesta":"El costo del envío no está publicado; se confirma por WhatsApp según tu ciudad."},
+  "r06": {"herramientas":[],"respuesta":"No tengo información de descuentos ni promociones; puedes preguntar por WhatsApp."},
+  "r07": {"herramientas":["buscar_informacion_tienda"],"respuesta":"Claro, las ventas por mayor se cotizan por WhatsApp según referencias y cantidades."},
+  "r08": {"herramientas":["buscar_informacion_tienda"],"respuesta":"La tienda está en la Calle 12 #12-57, local 4, Lebrija, Santander."},
+  "r09": {"herramientas":["buscar_informacion_tienda"],"respuesta":"Puedes pagar contraentrega, con Nequi o con tarjeta mediante enlace."},
+  "r10": {"herramientas":["buscar_informacion_tienda"],"respuesta":"Añade la prenda al carrito, completa tus datos y confirma el pedido por WhatsApp."}
 }

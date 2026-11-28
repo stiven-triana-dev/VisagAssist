@@ -19,3 +19,6 @@ build/
 .claude/hillclimb/**/traces/
 .claude/hillclimb/**/report.html
 .claude/hillclimb/**/trajectory/
+
+.pg-pruebas/
+evaluaciones/.vectores-conocimiento.json

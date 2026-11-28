@@ -1,0 +1,6 @@
+{"prompt_id": "r09", "rep": 0, "class": "timeout", "detail": "super\u00f3 el tiempo m\u00e1ximo"}
+{"prompt_id": "r10", "rep": 0, "class": "timeout", "detail": "super\u00f3 el tiempo m\u00e1ximo"}
+{"prompt_id": "r10", "rep": 0, "class": "harness_error", "detail": "HTTPStatusError(\"Server error '502 Bad Gateway' for url 'http://testserver/api/v1/chat'\\nFor more information check: https://developer.mozilla.org/en-US/docs/Web/HTTP/Status/502\")"}
+{"prompt_id": "r10", "rep": 0, "class": "harness_error", "detail": "HTTPStatusError(\"Server error '502 Bad Gateway' for url 'http://testserver/api/v1/chat'\\nFor more information check: https://developer.mozilla.org/en-US/docs/Web/HTTP/Status/502\")"}
+{"prompt_id": "r10", "rep": 0, "class": "harness_error", "detail": "HTTPStatusError(\"Server error '502 Bad Gateway' for url 'http://testserver/api/v1/chat'\\nFor more information check: https://developer.mozilla.org/en-US/docs/Web/HTTP/Status/502\")"}
+{"prompt_id": "r10", "rep": 0, "class": "harness_error", "detail": "HTTPStatusError(\"Server error '502 Bad Gateway' for url 'http://testserver/api/v1/chat'\\nFor more information check: https://developer.mozilla.org/en-US/docs/Web/HTTP/Status/502\")"}

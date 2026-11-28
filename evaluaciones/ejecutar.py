@@ -15,10 +15,13 @@ from uuid import UUID
 from fastapi.testclient import TestClient
 
 from evaluaciones.calificar import calificar
+from evaluaciones.memoria import BuscadorEnMemoria
 from visagassist import api
 from visagassist.agente import Agente, instrucciones_para
 from visagassist.claude import ClienteClaude, RespuestaClaude, Uso, costo_usd
 from visagassist.config import obtener_configuracion
+from visagassist.embeddings import EmbeddingsGemini
+from visagassist.herramientas import informacion
 from visagassist.identidad import Identidad, Rol, emitir_pase
 from visagassist.limites import Limites
 from visagassist.proveedores import elegir_proveedor
@@ -29,6 +32,7 @@ ARCHIVOS_DEL_ARNES = [
     RAIZ / "evaluaciones" / "ejecutar.py",
     RAIZ / "evaluaciones" / "calificar.py",
     RAIZ / "evaluaciones" / "casos.json",
+    RAIZ / "evaluaciones" / "memoria.py",
 ]
 
 PERSONAS = {
@@ -195,12 +199,20 @@ def intervalo_wilson(aprobados: int, total: int) -> tuple[float, float]:
 
 
 def main() -> None:
-    argumentos = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    argumentos = argparse.ArgumentParser(
+        description="Corre las evaluaciones de VisagAssist con el modelo real"
+    )
     argumentos.add_argument("--variante", default="baseline")
     argumentos.add_argument("--reps", type=int, default=1)
     argumentos.add_argument("--casos", help="ids separados por coma (por defecto, todos)")
     argumentos.add_argument("--tiempo-max", type=float, default=180.0, help="segundos por caso")
     argumentos.add_argument("--aprobar-arnes", action="store_true")
+    argumentos.add_argument(
+        "--conocimiento",
+        choices=["base", "memoria"],
+        default="base",
+        help="memoria: busca en los documentos con vectores de Gemini en memoria (sin pgvector)",
+    )
     opciones = argumentos.parse_args()
 
     revisar_arnes(opciones.aprobar_arnes)
@@ -241,6 +253,17 @@ def main() -> None:
         por_hora=dict.fromkeys(Rol, 100_000), presupuesto_diario_usd=Decimal(1_000)
     )
     print(f"Instrucciones del invitado: {len(instrucciones_para(Rol.INVITADO))} caracteres")
+    buscadores: dict[bool, informacion.BuscadorConocimiento] = {}
+    if opciones.conocimiento == "memoria":
+        if configuracion.gemini_api_key is None:
+            sys.exit("--conocimiento memoria necesita GEMINI_API_KEY en el archivo .env")
+        embeddings = EmbeddingsGemini(
+            configuracion.gemini_api_key.get_secret_value(), configuracion.modelo_embeddings
+        )
+        buscadores = {
+            False: BuscadorEnMemoria(embeddings),
+            True: BuscadorEnMemoria(embeddings, con_trampa=True),
+        }
 
     inicio_total = time.perf_counter()
     with TestClient(api.app) as cliente, ThreadPoolExecutor(max_workers=1) as hilo:
@@ -248,6 +271,8 @@ def main() -> None:
             for caso in casos:
                 if (caso["id"], rep) in hechos:
                     continue
+                if buscadores:
+                    informacion.usar_buscador(buscadores[bool(caso.get("trampa"))])
                 futuro = hilo.submit(correr_caso, cliente, grabadora, caso, secreto)
                 try:
                     salida = futuro.result(timeout=opciones.tiempo_max)

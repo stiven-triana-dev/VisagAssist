@@ -159,7 +159,12 @@ def test_el_invitado_no_recibe_herramientas_privadas(sesion: Session) -> None:
     claude = ClaudeSimulado(texto("ok"))
     Agente(claude).responder(sesion, INVITADO, [], "hola")
     nombres = {t["name"] for t in claude.peticiones[0]["tools"]}
-    assert nombres == {"buscar_productos", "ver_producto", "listar_categorias"}
+    assert nombres == {
+        "buscar_productos",
+        "ver_producto",
+        "listar_categorias",
+        "buscar_informacion_tienda",
+    }
 
 
 def test_incluye_el_historial_de_la_conversacion(sesion: Session) -> None:

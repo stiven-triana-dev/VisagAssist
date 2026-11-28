@@ -18,6 +18,7 @@ class Configuracion(BaseSettings):
 
     gemini_api_key: SecretStr | None = Field(default=None, alias="GEMINI_API_KEY")
     modelo_gemini: str = Field(default="gemini-3.6-flash", alias="MODELO_GEMINI")
+    modelo_embeddings: str = Field(default="gemini-embedding-001", alias="MODELO_EMBEDDINGS")
 
     proveedor_ia: Literal["auto", "claude", "gemini"] = Field(default="auto", alias="PROVEEDOR_IA")
 

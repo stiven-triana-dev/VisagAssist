@@ -1,4 +1,5 @@
 from alembic import op
+from sqlalchemy.exc import DBAPIError
 
 revision = "0003"
 down_revision = "0002"
@@ -17,11 +18,23 @@ def _pgvector_disponible() -> bool:
     )
 
 
+def _activar_pgvector() -> bool:
+    conexion = op.get_bind()
+    try:
+        with conexion.begin_nested():
+            conexion.exec_driver_sql("CREATE EXTENSION IF NOT EXISTS vector")
+    except DBAPIError as error:
+        print(f"No se pudo activar pgvector ({error.orig}): se omite la tabla de conocimiento")
+        return False
+    return True
+
+
 def upgrade() -> None:
     if not _pgvector_disponible():
         print("pgvector no está instalado en este PostgreSQL: se omite la tabla de conocimiento")
         return
-    op.execute("CREATE EXTENSION IF NOT EXISTS vector")
+    if not _activar_pgvector():
+        return
     op.execute(
         f"""
         CREATE TABLE fragmentos (

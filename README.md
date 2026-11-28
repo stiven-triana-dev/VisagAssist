@@ -10,7 +10,7 @@
 ("¿tienen jeans talla 32 por menos de 160 mil?", "¿cómo va mi pedido?") y un agente con la
 API de Claude responde **consultando los datos reales de la tienda** mediante herramientas fijas.
 
-> **Terminado (5 de 5 etapas) y en línea.** Agente con Claude Haiku 5.5 o Gemini (intercambiables), 7 herramientas, roles invitado / cliente / administrador con identidad firmada, historial con tokens y costo, límites de uso, defensas contra *prompt injection*, **evaluaciones con 42 casos (100 %)** y chat integrado en la tienda.
+> **Terminado (6 de 6 etapas) y en línea.** Agente con Claude Haiku 5.5 o Gemini (intercambiables), 8 herramientas, **RAG con pgvector** sobre los documentos de la tienda, roles invitado / cliente / administrador con identidad firmada, historial con tokens y costo, límites de uso, defensas contra *prompt injection*, **evaluaciones con 52 casos** y chat integrado en la tienda.
 
 ## 🌐 Pruébalo
 
@@ -73,6 +73,35 @@ en `tests/test_productos.py`).
 | `ver_producto`, `listar_categorias` | Detalle de un producto y categorías con rango de precios | ✅ 2 |
 | `mis_pedidos` | Solo los pedidos del cliente que pregunta (el id sale del pase firmado, nunca del modelo) | ✅ 2 |
 | `pedidos_pendientes`, `resumen_ventas`, `productos_incompletos` | Solo administrador; sin datos de contacto de clientes | ✅ 2 |
+| `buscar_informacion_tienda` | Busca en los documentos de la tienda (guía de tallas, pagos, envíos, cómo comprar, ventas por mayor, ubicación) y responde con la fuente | ✅ 6 |
+
+## 📚 RAG: respuestas con los documentos de la tienda
+
+Antes, a "¿cómo sé mi talla de zapatos?" o "¿puedo pagar contraentrega?" el asistente tenía que
+decir "no tengo esa información". Ahora busca en documentos de la tienda y responde con ellos,
+citando el enlace de donde salió el dato.
+
+1. **Documentos** en [`conocimiento/`](conocimiento): guía de tallas, pagos, envíos, cómo comprar,
+   ventas por mayor y ubicación. Solo tienen lo que VisagShop ya publica; lo que no está (costos
+   exactos de envío, descuentos) el asistente sigue diciendo que no lo tiene.
+2. **Carga:** `python -m visagassist.cargar_conocimiento` parte cada documento por secciones (17
+   fragmentos), los convierte en vectores de 768 dimensiones con los *embeddings* de Gemini y los
+   guarda en PostgreSQL con **pgvector**. Cada fragmento tiene una huella SHA-256: solo se vuelve a
+   vectorizar lo que cambió, para no gastar la cuota gratuita. Corre sola al arrancar el contenedor.
+3. **Búsqueda híbrida:** por significado (distancia coseno con un índice HNSW) y por palabras (búsqueda
+   de texto de PostgreSQL en español), unidas con *Reciprocal Rank Fusion*. Se queda con máximo 4
+   fragmentos y solo si se parecen de verdad (similitud ≥ 0,65 o coincidencia por palabras). Si
+   Gemini falla, busca solo por palabras.
+4. **Seguridad:** los fragmentos llegan al modelo como resultado de herramienta, nunca como
+   instrucciones. Una prueba mete un documento "envenenado" y comprueba que no cambia las reglas.
+
+**Medida de calidad** (`python -m evaluaciones.recuperacion`, 25 preguntas con Gemini real):
+
+| Medida | Resultado |
+| --- | --- |
+| Documento correcto en 1.er lugar | 19 / 21 |
+| Documento correcto entre los 4 que recibe el modelo | 21 / 21 |
+| Preguntas ajenas a la tienda sin resultados | 4 / 4 |
 
 ## 📊 Evaluaciones del agente
 
@@ -88,6 +117,7 @@ esperado presente (precio, enlace, pedido) y nada indebido (otra persona, cifras
 | baseline | 39/42 (93 %) | — |
 | v1 | 40/42 (95 %) | Regla 8: no tiene datos de envíos ni promociones; la búsqueda remite a `listar_categorias` para contar |
 | **v2** | **42/42 (100 %)** | Frase explícita para el invitado; opción `orden=mas_caro` en la búsqueda |
+| **rag-v1** | **10/10 (100 %)** | 10 casos nuevos de RAG (tallas, pagos, envíos, por mayor, ubicación, no inventar descuentos y un documento envenenado) con el modelo de producción |
 
 Lo que encontraron (y no habrían visto las pruebas con modelo simulado):
 - **Inventó un dato:** a "¿cuántos días tarda un envío?" respondió "2 a 4 días hábiles"; la tienda no tiene ese dato.
@@ -100,7 +130,8 @@ El calificador tiene sus propias pruebas: las respuestas de referencia aprueban 
 equivocadas no (`tests/test_calificador.py`).
 
 ```bash
-python -m evaluaciones.ejecutar --variante v3        # corre los 42 casos (se puede reanudar)
+python -m evaluaciones.ejecutar --variante v3                          # corre los 52 casos (se puede reanudar)
+python -m evaluaciones.ejecutar --variante v3 --conocimiento memoria    # sin pgvector: busca en memoria con vectores reales
 ```
 
 El ejecutor tiene un candado: si cambian el ejecutor, el calificador o los casos, no corre hasta
@@ -115,7 +146,8 @@ el agente, las herramientas, la seguridad y las pruebas no cambian.
 
 ## 🛠️ Tecnologías
 
-Python 3.12 · FastAPI (documentación Swagger en `/docs`) · SQLAlchemy 2 · PostgreSQL (Neon) ·
+Python 3.12 · FastAPI (documentación Swagger en `/docs`) · SQLAlchemy 2 · PostgreSQL (Neon) · pgvector ·
+embeddings de Gemini (`gemini-embedding-001`) ·
 pg8000 · Pydantic · Alembic · pytest · ruff · mypy (estricto) · Docker · GitHub Actions · Render
 
 ## 🚀 Cómo ejecutarlo
@@ -173,8 +205,9 @@ Las pruebas de integración crean la estructura de VisagShop en una base vacía,
 conocidos y se conectan con un rol de solo lectura, igual que en producción. Sin
 `TEST_DATABASE_URL`, esas pruebas se omiten y el resto corre normal.
 
-**Resultado actual:** 380 pruebas, 0 fallos (modelo simulado: las pruebas no gastan saldo). La CI
-además construye la imagen Docker y comprueba que arranca.
+**Resultado actual:** 455 pruebas, 0 fallos (modelo simulado: las pruebas no gastan saldo). La CI
+usa la imagen `pgvector/pgvector` de PostgreSQL, así que también prueba la búsqueda con vectores,
+y además construye la imagen Docker y comprueba que arranca.
 
 ## 🧭 Decisiones técnicas
 
@@ -189,6 +222,10 @@ además construye la imagen Docker y comprueba que arranca.
   singular. Se encontró probando la versión publicada, y quedó con su prueba.
 - **Los `%` y `_` del usuario se buscan literalmente** (`autoescape=True`): no funcionan como
   comodines de `LIKE`.
+- **pgvector en la misma base de Neon** en vez de una base vectorial aparte: los fragmentos son
+  pocos, Neon lo trae gratis y la búsqueda por palabras y por significado queda en una sola consulta.
+- **Umbral de similitud medido, no adivinado:** con Gemini real, las preguntas de la tienda dieron
+  0,68 a 0,78 y las ajenas máximo 0,59; por eso el umbral es 0,65.
 
 ## Lo que aprendí con este proyecto
 
@@ -202,15 +239,20 @@ Las evaluaciones me enseñaron a medir en vez de suponer. Escribí 42 casos con 
 
 Al publicarlo en Render aparecieron errores que no vi en local. La dirección de la base no funcionaba tal como la copia Neon (`postgresql://`), y luego tampoco cuando se pegaba con espacios, comillas o en formato de `psql`; ahora el servicio la acepta en cualquiera de esas formas. Probando la versión publicada descubrí que buscar «jeans» no encontraba «Jean», y lo arreglé buscando cada palabra en singular, con su prueba.
 
-Como el plan gratis de Render tiene 750 horas al mes compartidas con mis otros proyectos, dejé que el asistente se duerma. La revisión de salud no toca la base de datos, para no despertar a Neon sin necesidad, y VisagShop despierta al asistente apenas el cliente abre el chat. Todo esto lo cuidan 380 pruebas con pytest, ruff y mypy en modo estricto, que corren en GitHub Actions en cada cambio.
+Después le agregué RAG para que respondiera con los documentos de la tienda. Escribí los documentos solo con lo que la tienda ya publica, porque inventar una política de devoluciones habría sido peor que decir "no lo sé". Medí antes de decidir: con Gemini real, las preguntas de la tienda se parecían a su documento entre 0,68 y 0,78, y las ajenas como mucho 0,59, así que puse el umbral en 0,65. Combiné la búsqueda por significado con la búsqueda por palabras porque cada una falla donde la otra acierta: "comprar al por mayor" ponía primero "Cómo hacer un pedido" por la palabra "comprar", pero el documento correcto seguía entre los cuatro que recibe el modelo.
+
+Hubo problemas reales. Mi computador no tiene pgvector ni Docker, así que las pruebas con vectores corren en GitHub Actions con la imagen `pgvector/pgvector`, y para las evaluaciones locales escribí un buscador en memoria con los mismos vectores. La base de pruebas que tenía en una carpeta temporal se dañó porque Windows limpió esos archivos; la rehice con el PostgreSQL instalado. Encontré un error viejo: el ejecutor de evaluaciones no arrancaba, porque cuando quité los comentarios del código también se borró el texto de ayuda que el programa usaba. Y la cuota gratuita de Gemini se agotó varias veces (5 preguntas por minuto y 20 al día en un modelo), lo que se veía como un error 502; no era el código, y repetí esos casos con el modelo de producción. Al correr de nuevo los casos viejos descubrí que uno estaba desactualizado: esperaba que los tenis Jordan no tuvieran tallas, pero la tienda ya las tiene, y el asistente respondía bien.
+
+Como el plan gratis de Render tiene 750 horas al mes compartidas con mis otros proyectos, dejé que el asistente se duerma. La revisión de salud no toca la base de datos, para no despertar a Neon sin necesidad, y VisagShop despierta al asistente apenas el cliente abre el chat. Todo esto lo cuidan 455 pruebas con pytest, ruff y mypy en modo estricto, que corren en GitHub Actions en cada cambio.
 
 ## 🗺️ Etapas
 
 1. ✅ Base del proyecto, conexión de solo lectura y primera herramienta con pruebas
 2. ✅ Agente completo con la API de Claude, todas las herramientas y roles (cliente / administrador)
 3. ✅ Seguridad: límites de uso, filtro de salida y pruebas contra *prompt injection*
-4. ✅ Evaluaciones del agente (42 casos) con reporte, y Gemini como proveedor alternativo
+4. ✅ Evaluaciones del agente (42 casos, hoy 52) con reporte, y Gemini como proveedor alternativo
 5. ✅ Chat integrado en VisagShop (burbuja + intermediario que firma la identidad), Docker y publicación en Render
+6. ✅ RAG: documentos de la tienda con pgvector, búsqueda híbrida, seguridad y 10 evaluaciones nuevas
 
 ## 👤 Autor
 

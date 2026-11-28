@@ -15,6 +15,7 @@ RUN pip install .
 
 COPY alembic.ini ./
 COPY migraciones ./migraciones
+COPY conocimiento ./conocimiento
 
 # Sin privilegios de administrador dentro del contenedor.
 RUN useradd --create-home --uid 10001 asistente
@@ -25,4 +26,4 @@ EXPOSE 8000
 
 # Al arrancar: aplica las migraciones de la base propia y levanta la API.
 # --proxy-headers: la IP real del visitante llega por el proxy de Render (X-Forwarded-For).
-CMD ["sh", "-c", "alembic upgrade head && exec uvicorn visagassist.api:app --host 0.0.0.0 --port ${PORT} --proxy-headers --forwarded-allow-ips='*'"]
+CMD ["sh", "-c", "alembic upgrade head && (python -m visagassist.cargar_conocimiento || echo 'No se cargaron los documentos de conocimiento') && exec uvicorn visagassist.api:app --host 0.0.0.0 --port ${PORT} --proxy-headers --forwarded-allow-ips='*'"]

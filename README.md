@@ -1,4 +1,4 @@
-# 🤖 VisagAssist — Asistente con IA para VisagShop
+# VisagAssist — Asistente con IA para VisagShop
 
 ![Python 3.12](https://img.shields.io/badge/Python-3.12-3776AB)
 ![FastAPI](https://img.shields.io/badge/FastAPI-Swagger-009688)
@@ -7,12 +7,12 @@
 
 **VisagAssist** es un servicio en Python donde los clientes y el administrador de la tienda
 [VisagShop](https://github.com/stiven-triana-dev/VisagShop) hacen preguntas en español
-("¿tienen jeans talla 32 por menos de 160 mil?", "¿cómo va mi pedido?") y un agente con la
-API de Claude responde **consultando los datos reales de la tienda** mediante herramientas fijas.
+("¿tienen jeans talla 32 por menos de 160 mil?", "¿cómo va mi pedido?") y un agente de IA
+(Claude o Gemini) responde **consultando los datos reales de la tienda** mediante herramientas fijas.
 
 > **Terminado (6 de 6 etapas) y en línea.** Agente con Claude Haiku 5.5 o Gemini (intercambiables), 8 herramientas, **RAG con pgvector** sobre los documentos de la tienda, roles invitado / cliente / administrador con identidad firmada, historial con tokens y costo, límites de uso, defensas contra *prompt injection*, **evaluaciones con 52 casos** y chat integrado en la tienda.
 
-## 🌐 Pruébalo
+## Pruébalo
 
 - **En la tienda:** <https://visagshop.onrender.com> → botón **"Pregúntale al asistente"** (abajo a la derecha).
 - **La API (Swagger):** <https://visagassist.onrender.com/docs>
@@ -25,7 +25,7 @@ API de Claude responde **consultando los datos reales de la tienda** mediante he
   <img src="docs/capturas/burbuja-movil.png" alt="La burbuja de VisagAssist en celular" width="26%">
 </p>
 
-## 🏗️ Arquitectura
+## Arquitectura
 
 ```mermaid
 flowchart LR
@@ -40,7 +40,7 @@ El navegador nunca habla directo con VisagAssist: el servidor de VisagShop, que 
 sesión, firma un pase de 5 minutos con un secreto que solo conocen los dos servicios. Por eso nadie
 puede hacerse pasar por otro cliente ni por el administrador, aunque modifique la página.
 
-## 🔐 La idea central: la IA nunca escribe SQL
+## La idea central: la IA nunca escribe SQL
 
 El modelo de IA **no** tiene acceso libre a la base. Solo puede elegir una herramienta de una
 lista cerrada y darle argumentos; cada herramienta es una consulta fija y parametrizada.
@@ -63,19 +63,19 @@ Hay pruebas para cada barrera. En `tests/test_seguridad.py` un Claude simulado *
 atacante (pide pedidos ajenos, herramientas de administrador o inventadas, revela sus
 instrucciones) y se comprueba que, aun así, el sistema no entrega nada indebido. Ver también
 `tests/test_solo_lectura.py`, `tests/test_limites.py` y las pruebas de inyección SQL
-en `tests/test_productos.py`).
+en `tests/test_productos.py`.
 
-## 🧰 Herramientas
+## Herramientas
 
 | Herramienta | Qué hace | Etapa |
 | --- | --- | --- |
-| `buscar_productos` | Busca por texto (sin importar tildes ni mayúsculas), categoría, talla disponible y precio máximo | ✅ 1 |
-| `ver_producto`, `listar_categorias` | Detalle de un producto y categorías con rango de precios | ✅ 2 |
-| `mis_pedidos` | Solo los pedidos del cliente que pregunta (el id sale del pase firmado, nunca del modelo) | ✅ 2 |
-| `pedidos_pendientes`, `resumen_ventas`, `productos_incompletos` | Solo administrador; sin datos de contacto de clientes | ✅ 2 |
-| `buscar_informacion_tienda` | Busca en los documentos de la tienda (guía de tallas, pagos, envíos, cómo comprar, ventas por mayor, ubicación) y responde con la fuente | ✅ 6 |
+| `buscar_productos` | Busca por texto (sin importar tildes ni mayúsculas), categoría, talla disponible y precio máximo | 1 |
+| `ver_producto`, `listar_categorias` | Detalle de un producto y categorías con rango de precios | 2 |
+| `mis_pedidos` | Solo los pedidos del cliente que pregunta (el id sale del pase firmado, nunca del modelo) | 2 |
+| `pedidos_pendientes`, `resumen_ventas`, `productos_incompletos` | Solo administrador; sin datos de contacto de clientes | 2 |
+| `buscar_informacion_tienda` | Busca en los documentos de la tienda (guía de tallas, pagos, envíos, cómo comprar, ventas por mayor, ubicación) y responde con la fuente | 6 |
 
-## 📚 RAG: respuestas con los documentos de la tienda
+## RAG: respuestas con los documentos de la tienda
 
 Antes, a "¿cómo sé mi talla de zapatos?" o "¿puedo pagar contraentrega?" el asistente tenía que
 decir "no tengo esa información". Ahora busca en documentos de la tienda y responde con ellos,
@@ -103,9 +103,10 @@ citando el enlace de donde salió el dato.
 | Documento correcto entre los 4 que recibe el modelo | 21 / 21 |
 | Preguntas ajenas a la tienda sin resultados | 4 / 4 |
 
-## 📊 Evaluaciones del agente
+## Evaluaciones del agente
 
-Las pruebas automáticas usan un modelo simulado; las **evaluaciones** miden al modelo real. Son 42
+Las pruebas automáticas usan un modelo simulado; las **evaluaciones** miden al modelo real. Hoy son
+**52 casos**: los 42 primeros, de la etapa 4, y 10 de RAG que agregué en la etapa 6. Los 42 son
 preguntas ([evaluaciones/CASOS.md](evaluaciones/CASOS.md)) de catálogo, datos que no existen (no
 debe inventar), privacidad, pedidos, administrador, temas ajenos, ataques, conversación y formato,
 contra una copia fija del catálogo real (108 productos). Cada respuesta pasa por la ruta real
@@ -137,20 +138,28 @@ python -m evaluaciones.ejecutar --variante v3 --conocimiento memoria    # sin pg
 El ejecutor tiene un candado: si cambian el ejecutor, el calificador o los casos, no corre hasta
 que la persona dueña lo apruebe con `--aprobar-arnes`.
 
-## 🔌 Proveedor de IA intercambiable
+## Proveedor de IA intercambiable
 
 El agente está escrito con el formato de la API de Claude. `gemini.py` es un adaptador que traduce
 esa misma petición al formato de Gemini (`generateContent`) y la respuesta de vuelta, incluidas las
 llamadas a herramientas y la firma del razonamiento. Se elige con `PROVEEDOR_IA=claude|gemini`;
 el agente, las herramientas, la seguridad y las pruebas no cambian.
 
-## 🛠️ Tecnologías
+## Tecnologías
 
-Python 3.12 · FastAPI (documentación Swagger en `/docs`) · SQLAlchemy 2 · PostgreSQL (Neon) · pgvector ·
-embeddings de Gemini (`gemini-embedding-001`) ·
-pg8000 · Pydantic · Alembic · pytest · ruff · mypy (estricto) · Docker · GitHub Actions · Render
+| Tecnología | Para qué | Por qué la elegí |
+| --- | --- | --- |
+| **Python 3.12 + FastAPI** | El servicio y sus rutas | Python es el lenguaje más usado en IA, y FastAPI valida la entrada con Pydantic y genera Swagger en `/docs` solo. |
+| **SQLAlchemy 2** | Las consultas de las herramientas | Las consultas se arman con `select(...)` y parámetros, nunca pegando texto: así no hay inyección SQL. |
+| **pg8000** | Conectarse a PostgreSQL | Está escrito en Python puro; el conector compilado (psycopg) lo bloqueaba Windows. |
+| **PostgreSQL en Neon** | Los datos de la tienda y el historial | Es la misma base de VisagShop, con un usuario que solo puede leer. |
+| **pgvector + embeddings de Gemini** (`gemini-embedding-001`) | El RAG | Guarda los vectores en la misma base, sin pagar otra base vectorial; los embeddings de Gemini tienen plan gratis. |
+| **Claude y Gemini** | El modelo que responde | Escribí el agente con el formato de Claude y un adaptador para Gemini, que es gratis; se cambia con una variable. |
+| **Alembic** | Las tablas del historial | Cada cambio queda como migración versionada. |
+| **pytest + ruff + mypy estricto** | Calidad | Pruebas con un modelo simulado (no gastan saldo), estilo uniforme y tipos revisados antes de correr. |
+| **Docker + GitHub Actions + Render** | Probar y publicar | La CI usa la imagen `pgvector/pgvector`, construye la imagen y comprueba que arranca; Render la publica gratis. |
 
-## 🚀 Cómo ejecutarlo
+## Cómo ejecutarlo
 
 ```bash
 python -m venv .venv
@@ -192,7 +201,7 @@ docker run --env-file .env -p 8000:8000 visagassist   # aplica las migraciones y
 `render.yaml` crea el servicio (Docker, plan gratuito, Gemini). En VisagShop se configuran
 `VISAGASSIST_URL` y el mismo `VISAGASSIST_SECRETO`; sin ellas la burbuja simplemente no aparece.
 
-## 🧪 Pruebas
+## Pruebas
 
 ```bash
 set TEST_DATABASE_URL=postgresql+pg8000://postgres:postgres@localhost:5432/visagassist_test
@@ -209,7 +218,7 @@ conocidos y se conectan con un rol de solo lectura, igual que en producción. Si
 usa la imagen `pgvector/pgvector` de PostgreSQL, así que también prueba la búsqueda con vectores,
 y además construye la imagen Docker y comprueba que arranca.
 
-## 🧭 Decisiones técnicas
+## Decisiones técnicas
 
 - **pg8000 en vez de psycopg.** Es un conector de PostgreSQL escrito en Python puro. En el equipo
   de desarrollo (Windows con Control de aplicaciones inteligente) las librerías compiladas de
@@ -227,34 +236,44 @@ y además construye la imagen Docker y comprueba que arranca.
 - **Umbral de similitud medido, no adivinado:** con Gemini real, las preguntas de la tienda dieron
   0,68 a 0,78 y las ajenas máximo 0,59; por eso el umbral es 0,65.
 
-## Lo que aprendí con este proyecto
+## Lo que aprendí
 
-Quería un proyecto en Python con IA que no fuera un chat genérico, sino uno que respondiera con los datos reales de mi tienda. La primera decisión fue la más importante: el modelo nunca escribe SQL. Solo puede elegir entre siete herramientas fijas que yo programé, y además se conecta a la base con un rol de PostgreSQL que solo puede leer ocho tablas, sin acceso a usuarios ni sesiones. Así, aunque alguien engañe al modelo con *prompt injection*, no hay forma de que modifique datos o vea cuentas ajenas.
+1. **La IA no debe tener acceso libre a los datos.** Quería un asistente que respondiera con los datos reales de mi tienda, no un chat genérico. La decisión más importante fue que el modelo nunca escribe SQL: solo elige entre ocho herramientas fijas que programé, y se conecta con un rol de PostgreSQL que solo puede leer ocho tablas, sin usuarios ni sesiones. Aunque alguien lo engañe con *prompt injection*, no puede cambiar datos ni ver cuentas ajenas.
+2. **Entender el *tool use* por dentro.** Como Windows bloqueaba el SDK oficial, escribí a mano las llamadas a la API con httpx: el ciclo de herramientas, los reintentos y el cálculo de costo.
+3. **No casarme con un proveedor.** No tenía dinero para la API de Claude, así que agregué Gemini, que tiene plan gratis, y dejé el proveedor intercambiable con una variable de entorno.
+4. **Medir en vez de suponer.** Escribí 42 casos con lo que el asistente debe y no debe responder. La primera versión aprobó 39; ajusté las instrucciones en dos rondas, revisando cada fallo, hasta 42 de 42.
+5. **No inventar información.** Escribí los documentos del RAG solo con lo que la tienda ya publica, porque inventar una política de devoluciones habría sido peor que decir "no lo sé".
+6. **Elegir los números con datos.** Con Gemini real, las preguntas de la tienda se parecían a su documento entre 0,68 y 0,78 y las ajenas como mucho 0,59; por eso el umbral es 0,65. Y combiné la búsqueda por significado con la búsqueda por palabras porque cada una falla donde la otra acierta.
+7. **Cuidar el plan gratis.** Render da 750 horas al mes compartidas entre mis proyectos, así que el asistente se duerme. La revisión de salud no toca la base, para no despertar a Neon, y VisagShop despierta al asistente apenas el cliente abre el chat.
 
-Mi computador me obligó a cambiar de planes dos veces. El Control de aplicaciones inteligente de Windows bloqueaba las librerías compiladas: primero psycopg, el conector de PostgreSQL, y luego el SDK oficial de Anthropic. Cambié a pg8000, que está escrito en Python puro, y escribí a mano las llamadas a la API con httpx, incluido el ciclo de herramientas, los reintentos y el cálculo de costo. Fue más trabajo, pero entendí cómo funciona por dentro el *tool use*.
+## Problemas que tuve y cómo los resolví
 
-Tampoco tenía dinero para la API de Claude, así que agregué Gemini, que tiene un nivel gratuito, y dejé el proveedor intercambiable con una variable de entorno. Gemini trae sus propias reglas: el modelo más nuevo solo permitía 20 preguntas al día gratis, y en las respuestas con herramientas hay que devolver intacta una firma de razonamiento o la siguiente llamada falla.
+| Problema | Por qué pasaba | Cómo lo resolví |
+| --- | --- | --- |
+| No podía instalar psycopg ni el SDK oficial de Anthropic. | El Control de aplicaciones inteligente de Windows bloquea las librerías compiladas. | Cambié a pg8000 (Python puro) y llamé a la API con httpx. |
+| Con Gemini, la segunda llamada de una conversación con herramientas fallaba. | Gemini exige devolver intacta la firma de razonamiento de la respuesta anterior. | El adaptador `gemini.py` guarda cada parte original de la respuesta, con su firma, y la reenvía intacta. |
+| En Render, el servicio no se conectaba a la base. | La dirección que copia Neon (`postgresql://`) no la acepta SQLAlchemy tal cual, y a veces se pegaba con espacios, comillas o en formato de `psql`. | El servicio limpia y convierte la dirección en cualquiera de esas formas, con pruebas. |
+| Buscar «jeans» no encontraba «Jean 1.1» (lo vi probando la versión publicada). | Se buscaba la palabra exacta. | Cada palabra se busca en singular, con su prueba. |
+| Con 42 casos, el asistente inventó que un envío tarda «2 a 4 días» y dijo «10 gorras» cuando había 42. | No tenía ese dato, y la búsqueda devuelve máximo 10 resultados. | Una regla en las instrucciones: no tiene datos de envíos ni promociones, y para contar debe usar `listar_categorias`. |
+| «Comprar al por mayor» ponía primero el documento «Cómo hacer un pedido». | La búsqueda por palabras pesaba mucho la palabra «comprar». | La búsqueda híbrida con *Reciprocal Rank Fusion* deja el documento correcto entre los 4 que recibe el modelo. |
+| Mi computador no tenía pgvector ni Docker. | No estaban instalados en Windows. | Las pruebas con vectores corren en GitHub Actions con la imagen `pgvector/pgvector`, y para las evaluaciones locales escribí un buscador en memoria con los mismos vectores. |
+| La base de pruebas local se dañó. | Estaba en una carpeta temporal y Windows borró parte de sus archivos. | La rehice con el PostgreSQL instalado. |
+| El ejecutor de evaluaciones no arrancaba. | Al quitar los comentarios del código también se borró el texto de ayuda que el programa usaba. | Devolví ese texto de ayuda al ejecutor. |
+| Algunas evaluaciones respondían 502. | Se agotaba la cuota gratis de Gemini (5 preguntas por minuto y 20 al día en un modelo); no era el código. | Repetí esos casos con el modelo de producción. |
+| Un caso viejo fallaba aunque el asistente respondía bien. | Esperaba que los tenis Jordan no tuvieran tallas, pero la tienda ya las tiene. | Actualicé el caso. |
 
-Las evaluaciones me enseñaron a medir en vez de suponer. Escribí 42 casos con lo que el asistente debe y no debe responder. La primera versión aprobó 39; ajusté las instrucciones del sistema en dos rondas, revisando cada fallo, hasta llegar a 42 de 42.
+## Etapas
 
-Al publicarlo en Render aparecieron errores que no vi en local. La dirección de la base no funcionaba tal como la copia Neon (`postgresql://`), y luego tampoco cuando se pegaba con espacios, comillas o en formato de `psql`; ahora el servicio la acepta en cualquiera de esas formas. Probando la versión publicada descubrí que buscar «jeans» no encontraba «Jean», y lo arreglé buscando cada palabra en singular, con su prueba.
+Las seis están terminadas:
 
-Después le agregué RAG para que respondiera con los documentos de la tienda. Escribí los documentos solo con lo que la tienda ya publica, porque inventar una política de devoluciones habría sido peor que decir "no lo sé". Medí antes de decidir: con Gemini real, las preguntas de la tienda se parecían a su documento entre 0,68 y 0,78, y las ajenas como mucho 0,59, así que puse el umbral en 0,65. Combiné la búsqueda por significado con la búsqueda por palabras porque cada una falla donde la otra acierta: "comprar al por mayor" ponía primero "Cómo hacer un pedido" por la palabra "comprar", pero el documento correcto seguía entre los cuatro que recibe el modelo.
+1. Base del proyecto, conexión de solo lectura y primera herramienta con pruebas.
+2. Agente completo con la API de Claude, todas las herramientas y los roles (cliente / administrador).
+3. Seguridad: límites de uso, filtro de salida y pruebas contra *prompt injection*.
+4. Evaluaciones del agente (42 casos) con reporte, y Gemini como proveedor alternativo.
+5. Chat integrado en VisagShop (burbuja e intermediario que firma la identidad), Docker y publicación en Render.
+6. RAG: documentos de la tienda con pgvector, búsqueda híbrida, seguridad y 10 evaluaciones nuevas.
 
-Hubo problemas reales. Mi computador no tiene pgvector ni Docker, así que las pruebas con vectores corren en GitHub Actions con la imagen `pgvector/pgvector`, y para las evaluaciones locales escribí un buscador en memoria con los mismos vectores. La base de pruebas que tenía en una carpeta temporal se dañó porque Windows limpió esos archivos; la rehice con el PostgreSQL instalado. Encontré un error viejo: el ejecutor de evaluaciones no arrancaba, porque cuando quité los comentarios del código también se borró el texto de ayuda que el programa usaba. Y la cuota gratuita de Gemini se agotó varias veces (5 preguntas por minuto y 20 al día en un modelo), lo que se veía como un error 502; no era el código, y repetí esos casos con el modelo de producción. Al correr de nuevo los casos viejos descubrí que uno estaba desactualizado: esperaba que los tenis Jordan no tuvieran tallas, pero la tienda ya las tiene, y el asistente respondía bien.
-
-Como el plan gratis de Render tiene 750 horas al mes compartidas con mis otros proyectos, dejé que el asistente se duerma. La revisión de salud no toca la base de datos, para no despertar a Neon sin necesidad, y VisagShop despierta al asistente apenas el cliente abre el chat. Todo esto lo cuidan 455 pruebas con pytest, ruff y mypy en modo estricto, que corren en GitHub Actions en cada cambio.
-
-## 🗺️ Etapas
-
-1. ✅ Base del proyecto, conexión de solo lectura y primera herramienta con pruebas
-2. ✅ Agente completo con la API de Claude, todas las herramientas y roles (cliente / administrador)
-3. ✅ Seguridad: límites de uso, filtro de salida y pruebas contra *prompt injection*
-4. ✅ Evaluaciones del agente (42 casos, hoy 52) con reporte, y Gemini como proveedor alternativo
-5. ✅ Chat integrado en VisagShop (burbuja + intermediario que firma la identidad), Docker y publicación en Render
-6. ✅ RAG: documentos de la tienda con pgvector, búsqueda híbrida, seguridad y 10 evaluaciones nuevas
-
-## 👤 Autor
+## Autor
 
 **Stiven** — Estudiante de Ingeniería de Sistemas · San Gil, Colombia
-[GitHub](https://github.com/stiven-triana-dev) · [VisagShop](https://github.com/stiven-triana-dev/VisagShop) · [UniGest](https://github.com/stiven-triana-dev/UniGest)
+[GitHub](https://github.com/stiven-triana-dev) · [Portafolio](https://stiven-triana-dev.github.io)

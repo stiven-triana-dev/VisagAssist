@@ -27,7 +27,7 @@ jobs:
           python-version: "3.12"
           cache: pip
       - name: Instalar dependencias
-        run: pip install -e ".[dev]"
+        run: pip install -e ".[dev]" -c constraints.txt
       - name: Estilo (ruff)
         run: |
           ruff check .

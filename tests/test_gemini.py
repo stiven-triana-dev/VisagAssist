@@ -233,6 +233,63 @@ def test_cliente_reporta_errores_de_google() -> None:
     assert error.value.estado == 400
 
 
+def no_existe(modelo: str) -> httpx.Response:
+    cuerpo = {"error": {"status": "NOT_FOUND", "message": f"models/{modelo} is not found"}}
+    return httpx.Response(404, json=cuerpo)
+
+
+def test_si_el_modelo_fue_retirado_usa_el_de_respaldo_y_lo_recuerda() -> None:
+    pedidos: list[str] = []
+
+    def servidor(peticion: httpx.Request) -> httpx.Response:
+        modelo = peticion.url.path.split("/")[-1].removesuffix(":generateContent")
+        pedidos.append(modelo)
+        if modelo == "gemini-flash-latest":
+            return no_existe(modelo)
+        return httpx.Response(200, json=gemini({"text": f"respondió {modelo}"}))
+
+    cliente = ClienteGemini(
+        "c",
+        transporte=httpx.MockTransport(servidor),
+        respaldos=("gemini-flash-latest", "gemini-flash-lite-latest"),
+    )
+    viejo = {**PETICION, "model": "gemini-flash-latest"}
+    assert cliente.crear_mensaje(viejo).contenido[0]["text"] == "respondió gemini-flash-lite-latest"
+    assert pedidos == ["gemini-flash-latest", "gemini-flash-lite-latest"]
+    cliente.crear_mensaje(viejo)
+    assert pedidos[2:] == ["gemini-flash-lite-latest"]
+
+
+def test_sin_ningun_modelo_disponible_reporta_el_ultimo_error() -> None:
+    cliente = ClienteGemini(
+        "c",
+        transporte=httpx.MockTransport(lambda p: no_existe(p.url.path)),
+        respaldos=("respaldo-1", "respaldo-2"),
+    )
+    with pytest.raises(ErrorClaude, match="NOT_FOUND") as error:
+        cliente.crear_mensaje(PETICION)
+    assert error.value.estado == 404
+
+
+def test_otros_errores_no_cambian_de_modelo() -> None:
+    pedidos: list[str] = []
+
+    def servidor(peticion: httpx.Request) -> httpx.Response:
+        pedidos.append(peticion.url.path)
+        return httpx.Response(403, json={"error": {"status": "PERMISSION_DENIED", "message": "x"}})
+
+    cliente = ClienteGemini("c", transporte=httpx.MockTransport(servidor), respaldos=("otro",))
+    with pytest.raises(ErrorClaude, match="PERMISSION_DENIED"):
+        cliente.crear_mensaje(PETICION)
+    assert len(pedidos) == 1
+
+
+def test_la_configuracion_trae_modelos_de_respaldo() -> None:
+    proveedor = elegir_proveedor(configuracion(ANTHROPIC_API_KEY="", GEMINI_API_KEY="g"))
+    assert proveedor is not None
+    assert proveedor.cliente._respaldos == ("gemini-flash-lite-latest", "gemini-flash-latest")  # type: ignore[attr-defined]
+
+
 def configuracion(**valores: str) -> Configuracion:
     datos: dict[str, Any] = {"DATABASE_URL": "postgresql+pg8000://a:b@localhost/c", **valores}
     return Configuracion(_env_file=None, **datos)  # type: ignore[call-arg]

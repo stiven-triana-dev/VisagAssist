@@ -26,7 +26,13 @@ def elegir_proveedor(configuracion: Configuracion) -> Proveedor | None:
     if eleccion == "gemini" and gemini:
         return Proveedor(
             "gemini",
-            ClienteGemini(gemini.get_secret_value(), tiempo_espera=120.0),
+            ClienteGemini(
+                gemini.get_secret_value(),
+                tiempo_espera=120.0,
+                respaldos=tuple(
+                    m.strip() for m in configuracion.modelos_gemini_respaldo.split(",") if m.strip()
+                ),
+            ),
             configuracion.modelo_gemini,
         )
     return None

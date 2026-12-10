@@ -145,6 +145,11 @@ esa misma petición al formato de Gemini (`generateContent`) y la respuesta de v
 llamadas a herramientas y la firma del razonamiento. Se elige con `PROVEEDOR_IA=claude|gemini`;
 el agente, las herramientas, la seguridad y las pruebas no cambian.
 
+Google retira sus modelos cada cierto tiempo. Si el modelo de `MODELO_GEMINI` ya no existe (Google
+responde 404), el adaptador prueba en orden con los de `MODELOS_GEMINI_RESPALDO` (por defecto
+`gemini-flash-lite-latest` y `gemini-flash-latest`, nombres que Google mantiene apuntando a su versión
+vigente), recuerda el que funcionó y deja el cambio anotado en el registro.
+
 ## Tecnologías
 
 | Tecnología | Para qué | Por qué la elegí |
@@ -214,7 +219,7 @@ Las pruebas de integración crean la estructura de VisagShop en una base vacía,
 conocidos y se conectan con un rol de solo lectura, igual que en producción. Sin
 `TEST_DATABASE_URL`, esas pruebas se omiten y el resto corre normal.
 
-**Resultado actual:** 455 pruebas, 0 fallos (modelo simulado: las pruebas no gastan saldo). La CI
+**Resultado actual:** 459 pruebas, 0 fallos (modelo simulado: las pruebas no gastan saldo). La CI
 usa la imagen `pgvector/pgvector` de PostgreSQL, así que también prueba la búsqueda con vectores,
 y además construye la imagen Docker y comprueba que arranca.
 
@@ -245,6 +250,7 @@ y además construye la imagen Docker y comprueba que arranca.
 5. **No inventar información.** Escribí los documentos del RAG solo con lo que la tienda ya publica, porque inventar una política de devoluciones habría sido peor que decir "no lo sé".
 6. **Elegir los números con datos.** Con Gemini real, las preguntas de la tienda se parecían a su documento entre 0,68 y 0,78 y las ajenas como mucho 0,59; por eso el umbral es 0,65. Y combiné la búsqueda por significado con la búsqueda por palabras porque cada una falla donde la otra acierta.
 7. **Cuidar el plan gratis.** Render da 750 horas al mes compartidas entre mis proyectos, así que el asistente se duerme. La revisión de salud no toca la base, para no despertar a Neon, y VisagShop despierta al asistente apenas el cliente abre el chat.
+8. **Que siga funcionando sin mí.** Un servicio publicado se puede romper sin cambiar una línea: Google retira el modelo o una publicación instala versiones nuevas de las librerías. Por eso el asistente tiene modelos de respaldo y Docker instala las versiones exactas de `constraints.txt`, las mismas con las que pasan las pruebas.
 
 ## Problemas que tuve y cómo los resolví
 
@@ -261,6 +267,16 @@ y además construye la imagen Docker y comprueba que arranca.
 | El ejecutor de evaluaciones no arrancaba. | Al quitar los comentarios del código también se borró el texto de ayuda que el programa usaba. | Devolví ese texto de ayuda al ejecutor. |
 | Algunas evaluaciones respondían 502. | Se agotaba la cuota gratis de Gemini (5 preguntas por minuto y 20 al día en un modelo); no era el código. | Repetí esos casos con el modelo de producción. |
 | Un caso viejo fallaba aunque el asistente respondía bien. | Esperaba que los tenis Jordan no tuvieran tallas, pero la tienda ya las tiene. | Actualicé el caso. |
+| Cada publicación en Render podía instalar versiones distintas de las librerías. | `pyproject.toml` pide versiones mínimas (`>=`), así que `pip` baja la más nueva que exista ese día. | `constraints.txt` fija la versión exacta de cada librería; Docker y las pruebas de GitHub instalan con `-c constraints.txt`. |
+| El asistente dejaría de responder el día que Google retire `gemini-3.6-flash`. | El nombre del modelo estaba fijo en la configuración. | Modelos de respaldo que se prueban solos cuando Google responde 404, con 4 pruebas. |
+
+## Mantenimiento
+
+| Qué | Versión | Hasta cuándo tiene soporte | Qué hacer entonces |
+| --- | --- | --- | --- |
+| Python | 3.12 (imagen `python:3.12-slim`) | Octubre de 2028 | Subir la imagen y `requires-python`, regenerar `constraints.txt` y correr las pruebas. |
+| Librerías | Fijas en `constraints.txt` | — | Para actualizarlas: instalar en un entorno limpio, `pip freeze > constraints.txt` y correr las pruebas. |
+| Modelo de Gemini | `MODELO_GEMINI` con dos de respaldo | Lo decide Google | Nada: si se retira, se usa el de respaldo. Conviene revisar el registro de vez en cuando. |
 
 ## Etapas
 

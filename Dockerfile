@@ -9,9 +9,9 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
 WORKDIR /app
 
 # Primero solo lo necesario para instalar: si el código cambia, esta capa se reutiliza.
-COPY pyproject.toml README.md ./
+COPY pyproject.toml README.md constraints.txt ./
 COPY src ./src
-RUN pip install .
+RUN pip install -c constraints.txt .
 
 COPY alembic.ini ./
 COPY migraciones ./migraciones

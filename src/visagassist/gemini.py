@@ -1,3 +1,4 @@
+import logging
 import time
 from collections.abc import Callable
 from typing import Any
@@ -11,6 +12,8 @@ from visagassist.claude import (
     Uso,
     _espera,
 )
+
+registro_log = logging.getLogger(__name__)
 
 URL_BASE = "https://generativelanguage.googleapis.com/v1beta/models"
 PARTE_ORIGINAL = "_parte_gemini"
@@ -145,6 +148,7 @@ class ClienteGemini:
         tiempo_espera: float = 60.0,
         transporte: httpx.BaseTransport | None = None,
         dormir: Callable[[float], None] = time.sleep,
+        respaldos: tuple[str, ...] = (),
     ) -> None:
         self._http = httpx.Client(
             timeout=tiempo_espera,
@@ -153,11 +157,32 @@ class ClienteGemini:
         )
         self._reintentos = reintentos
         self._dormir = dormir
+        self._respaldos = respaldos
+        self._reemplazos: dict[str, str] = {}
 
     def crear_mensaje(self, peticion: dict[str, Any]) -> RespuestaClaude:
-        modelo = str(peticion["model"])
-        url = f"{URL_BASE}/{modelo}:generateContent"
+        pedido = str(peticion["model"])
         cuerpo = traducir_peticion(peticion)
+        candidatos = list(dict.fromkeys([self._reemplazos.get(pedido, pedido), *self._respaldos]))
+        for posicion, modelo in enumerate(candidatos):
+            try:
+                respuesta = self._pedir(modelo, cuerpo)
+            except ErrorClaude as error:
+                if error.estado != 404 or posicion == len(candidatos) - 1:
+                    raise
+                registro_log.warning(
+                    "El modelo %s de Gemini no existe; pruebo con %s",
+                    modelo,
+                    candidatos[posicion + 1],
+                )
+                continue
+            if modelo != pedido:
+                self._reemplazos[pedido] = modelo
+            return respuesta
+        raise AssertionError("inalcanzable")  # pragma: no cover
+
+    def _pedir(self, modelo: str, cuerpo: dict[str, Any]) -> RespuestaClaude:
+        url = f"{URL_BASE}/{modelo}:generateContent"
         for intento in range(self._reintentos + 1):
             ultimo = intento == self._reintentos
             try:

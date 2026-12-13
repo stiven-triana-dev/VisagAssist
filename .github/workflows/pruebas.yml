@@ -34,8 +34,10 @@ jobs:
           ruff format --check .
       - name: Tipos (mypy estricto)
         run: mypy src tests
-      - name: Pruebas (pytest con PostgreSQL real)
-        run: pytest
+      - name: Pruebas (pytest con PostgreSQL real) y cobertura
+        run: |
+          pytest --cov --cov-report=term | tee cobertura.txt
+          { echo '### Cobertura de código'; echo '```'; grep -E '^(Name|TOTAL)' cobertura.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
 
   imagen:
     name: Imagen Docker

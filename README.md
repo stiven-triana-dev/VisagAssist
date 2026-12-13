@@ -162,6 +162,7 @@ vigente), recuerda el que funcionó y deja el cambio anotado en el registro.
 | **Claude y Gemini** | El modelo que responde | Escribí el agente con el formato de Claude y un adaptador para Gemini, que es gratis; se cambia con una variable. |
 | **Alembic** | Las tablas del historial | Cada cambio queda como migración versionada. |
 | **pytest + ruff + mypy estricto** | Calidad | Pruebas con un modelo simulado (no gastan saldo), estilo uniforme y tipos revisados antes de correr. |
+| **pytest-cov** | Cobertura de código | Mide líneas y ramas en la misma ejecución de pytest y hace fallar el CI si la cobertura baja. |
 | **Docker + GitHub Actions + Render** | Probar y publicar | La CI usa la imagen `pgvector/pgvector`, construye la imagen y comprueba que arranca; Render la publica gratis. |
 
 ## Cómo ejecutarlo
@@ -210,7 +211,7 @@ docker run --env-file .env -p 8000:8000 visagassist   # aplica las migraciones y
 
 ```bash
 set TEST_DATABASE_URL=postgresql+pg8000://postgres:postgres@localhost:5432/visagassist_test
-pytest
+pytest --cov
 ruff check . && ruff format --check .
 mypy src tests
 ```
@@ -222,6 +223,8 @@ conocidos y se conectan con un rol de solo lectura, igual que en producción. Si
 **Resultado actual:** 459 pruebas, 0 fallos (modelo simulado: las pruebas no gastan saldo). La CI
 usa la imagen `pgvector/pgvector` de PostgreSQL, así que también prueba la búsqueda con vectores,
 y además construye la imagen Docker y comprueba que arranca.
+
+**Cobertura (medida con pytest-cov en GitHub Actions el 12 de diciembre de 2026): 94 %**, contando líneas y ramas juntas. Sin PostgreSQL baja a 75 %, porque las pruebas de integración se omiten. Si baja de 92 %, el CI falla (`fail_under` en `pyproject.toml`).
 
 ## Decisiones técnicas
 

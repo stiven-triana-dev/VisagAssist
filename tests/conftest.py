@@ -123,7 +123,10 @@ def cliente(
     api.app.dependency_overrides[historial.obtener_sesion_asistente] = _sesion_asistente
     api.app.dependency_overrides[api.obtener_agente] = lambda: Agente(claude)
     api.app.dependency_overrides[api.obtener_limites] = lambda: Limites(
-        por_hora=dict.fromkeys(Rol, 10_000), presupuesto_diario_usd=Decimal(1_000)
+        por_hora=dict.fromkeys(Rol, 10_000),
+        presupuesto_diario_usd=Decimal(1_000),
+        dia_invitados=10_000,
+        dia_total=10_000,
     )
     with TestClient(api.app) as c:
         yield c

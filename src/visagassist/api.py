@@ -18,6 +18,7 @@ from visagassist.db import obtener_sesion
 from visagassist.herramientas.productos import FiltrosBusqueda, ProductoResumen, buscar_productos
 from visagassist.identidad import INVITADO, Identidad, PaseInvalido, Rol, verificar_pase
 from visagassist.proveedores import elegir_proveedor
+from visagassist.red import CuerpoLimitado, TopePorMinuto, red_de
 from visagassist.seguridad import filtrar_respuesta, limpiar_mensaje
 
 registro_log = logging.getLogger(__name__)
@@ -33,6 +34,9 @@ app = FastAPI(
         "(`Authorization: Bearer <pase>`)."
     ),
 )
+
+
+app.add_middleware(CuerpoLimitado)
 
 
 @app.middleware("http")
@@ -99,6 +103,8 @@ def obtener_limites() -> limites.Limites:
             Rol.ADMINISTRADOR: c.limite_hora_administrador,
         },
         presupuesto_diario_usd=c.presupuesto_diario_usd,
+        dia_invitados=c.limite_dia_invitados,
+        dia_total=c.limite_dia_total,
     )
 
 
@@ -106,12 +112,27 @@ Quien = Annotated[Identidad, Depends(obtener_identidad)]
 
 
 def obtener_origen(peticion: Request, quien: Quien) -> str:
-    secreto = obtener_configuracion().secreto_identidad
+    configuracion = obtener_configuracion()
+    secreto = configuracion.secreto_identidad
     clave = secreto.get_secret_value() if secreto else ""
     if quien.origen:
         return limites.huella_origen(f"pase:{quien.origen}", clave)
-    ip = peticion.client.host if peticion.client else None
-    return limites.huella_origen(ip, clave)
+    encabezado = configuracion.encabezado_ip
+    red = red_de(peticion.headers.get(encabezado)) if encabezado else None
+    if red is None and peticion.client:
+        red = red_de(peticion.client.host)
+    return limites.huella_origen(red, clave)
+
+
+_consultas = TopePorMinuto()
+
+
+def limitar_consultas(origen: Annotated[str, Depends(obtener_origen)]) -> None:
+    espera = _consultas.espera(origen, obtener_configuracion().consultas_por_minuto)
+    if espera:
+        raise limites.LimiteAlcanzado(
+            "Hiciste muchas consultas seguidas. Espera un minuto y vuelve a intentarlo.", espera
+        )
 
 
 AgenteListo = Annotated[Agente, Depends(obtener_agente)]
@@ -129,7 +150,12 @@ def estado() -> Estado:
     return Estado(estado="OK", aplicacion="VisagAssist", version=__version__)
 
 
-@app.get("/api/v1/estado/base", tags=["Estado"], summary="Salud del servicio y de la base")
+@app.get(
+    "/api/v1/estado/base",
+    tags=["Estado"],
+    summary="Salud del servicio y de la base",
+    dependencies=[Depends(limitar_consultas)],
+)
 def estado_con_base(sesion: SesionTienda) -> Estado:
     try:
         sesion.execute(text("SELECT 1"))
@@ -179,34 +205,34 @@ def chat(
     reglas: Annotated[limites.Limites, Depends(obtener_limites)],
     origen: Annotated[str, Depends(obtener_origen)],
 ) -> RespuestaChat:
-    limites.verificar(sesion_asistente, quien, origen, reglas)
+    limites.reservar(sesion_asistente, quien, origen, reglas)
 
-    if peticion.conversacion_id is None:
-        conversacion_id = historial.crear_conversacion(sesion_asistente, quien)
-        contexto = []
-    else:
-        conversacion_id = peticion.conversacion_id
+    contexto = []
+    conversacion_id = peticion.conversacion_id
+    if conversacion_id is not None:
         try:
             contexto = historial.cargar_contexto(sesion_asistente, conversacion_id, quien)
         except historial.ConversacionNoEncontrada as error:
             raise HTTPException(status.HTTP_404_NOT_FOUND, "Conversación no encontrada") from error
+        sesion_asistente.commit()
 
     inicio = time.perf_counter()
     try:
         respuesta = agente.responder(sesion_tienda, quien, contexto, peticion.mensaje)
     except ErrorClaude as error:
         registro_log.error("Falló el proveedor de IA (estado %s): %s", error.estado, error)
-        sesion_asistente.rollback()
         raise HTTPException(
             status.HTTP_502_BAD_GATEWAY, "El asistente no está disponible en este momento"
         ) from error
     latencia_ms = int((time.perf_counter() - inicio) * 1000)
 
-    texto_seguro, bloqueado = filtrar_respuesta(respuesta.texto)
+    respuesta.texto, bloqueado = filtrar_respuesta(respuesta.texto)
     if bloqueado:
         registro_log.warning("Respuesta bloqueada por el filtro de salida")
-        respuesta.texto, respuesta.motivo = texto_seguro, "filtrado"
+        respuesta.motivo = "filtrado"
 
+    if conversacion_id is None:
+        conversacion_id = historial.crear_conversacion(sesion_asistente, quien)
     historial.guardar_intercambio(
         sesion_asistente, conversacion_id, peticion.mensaje, respuesta, latencia_ms, origen
     )
@@ -253,6 +279,7 @@ def ver_conversacion(
     "/api/v1/herramientas/productos",
     tags=["Herramientas"],
     summary="Buscar productos (la misma herramienta que usa el agente)",
+    dependencies=[Depends(limitar_consultas)],
 )
 def herramienta_productos(
     sesion: SesionTienda,

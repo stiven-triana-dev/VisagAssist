@@ -1,6 +1,6 @@
 from typing import Literal
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 from sqlalchemy import ColumnElement, exists, func, or_, select
 from sqlalchemy.orm import Session
 
@@ -38,6 +38,13 @@ class FiltrosBusqueda(BaseModel):
         default="mas_barato",
         description="mas_caro para encontrar los productos de mayor precio primero",
     )
+
+    @field_validator("texto", "categoria", "talla")
+    @classmethod
+    def _sin_caracteres_nulos(cls, valor: str | None) -> str | None:
+        if valor and "\0" in valor:
+            raise ValueError("Tiene caracteres que no se pueden buscar")
+        return valor
 
 
 class ProductoResumen(BaseModel):

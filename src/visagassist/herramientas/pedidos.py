@@ -1,3 +1,4 @@
+import re
 from datetime import UTC, datetime, timedelta
 from typing import Literal
 from uuid import UUID
@@ -11,6 +12,13 @@ from visagassist.modelos import items_pedido, pedidos, productos, productos_tall
 
 ZONA_TIENDA = ZoneInfo("America/Bogota")
 Estado = Literal["nuevo", "confirmado", "enviado", "entregado", "cancelado"]
+
+
+_PALABRAS = re.compile(r"[^\W\d_]+(?:['’-][^\W\d_]+)*\.?")
+
+
+def _solo_palabras(valor: str, maximo: int) -> str:
+    return " ".join(_PALABRAS.findall(valor)[:maximo])[:40]
 
 
 class ItemPedido(BaseModel):
@@ -135,8 +143,8 @@ def pedidos_pendientes(sesion: Session, argumentos: ArgumentosPendientes) -> lis
             estado=f.status,
             fecha=_fecha_local(f.created_at),
             dias_esperando=(ahora - f.created_at).days,
-            cliente=f"{f.first_name} {f.last_name[:1]}.".strip(),
-            ciudad=f.city,
+            cliente=f"{_solo_palabras(f.first_name, 2)} {f.last_name[:1]}.".strip(),
+            ciudad=_solo_palabras(f.city, 5),
             total=f.subtotal,
             unidades=int(f.unidades),
             medio_de_pago=f.payment_method,

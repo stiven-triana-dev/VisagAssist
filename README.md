@@ -57,7 +57,10 @@ lista cerrada y darle argumentos; cada herramienta es una consulta fija y parame
 | Datos mínimos | Las herramientas no leen teléfono, dirección ni documento de los clientes |
 | Entrada limpia | Se quitan caracteres invisibles (ancho cero, inversión de texto) y se normaliza el texto |
 | Filtro de salida | Si la respuesta contiene fragmentos de las instrucciones internas o una clave de API, se reemplaza |
-| Límites de uso | Preguntas por hora (invitados por huella HMAC de la IP, clientes por cuenta) y presupuesto diario en dólares, revisados antes de llamar al modelo; responde 429 con `Retry-After` |
+| Límites de uso | Preguntas por hora (invitados por huella HMAC de su red, clientes por cuenta), 200 preguntas al día en total con máximo 150 de invitados, y presupuesto diario en dólares. Cada pregunta se cuenta antes de llamar al modelo; al pasarse responde 429 con `Retry-After` |
+| Enlaces | La respuesta solo conserva enlaces de la tienda; los demás se quitan |
+| Datos escritos por clientes | El nombre y la ciudad de un pedido llegan al asistente del administrador solo como palabras cortas, sin símbolos ni enlaces |
+| Consultas directas | 60 por minuto desde una misma red, y peticiones de máximo 10 KB |
 
 Hay pruebas para cada barrera. En `tests/test_seguridad.py` un Claude simulado *obedece* al
 atacante (pide pedidos ajenos, herramientas de administrador o inventadas, revela sus
@@ -207,6 +210,10 @@ docker run --env-file .env -p 8000:8000 visagassist   # aplica las migraciones y
 `render.yaml` crea el servicio (Docker, plan gratuito, Gemini). En VisagShop se configuran
 `VISAGASSIST_URL` y el mismo `VISAGASSIST_SECRETO`; sin ellas la burbuja simplemente no aparece.
 
+La dirección de cada visitante sale de `CF-Connecting-IP`, que llena Cloudflare. En otro servidor se
+configura con `ENCABEZADO_IP_CLIENTE`. Los límites se cambian con `LIMITE_DIA_INVITADOS`,
+`LIMITE_DIA_TOTAL` y `CONSULTAS_POR_MINUTO`.
+
 ## Pruebas
 
 ```bash
@@ -220,7 +227,7 @@ Las pruebas de integración crean la estructura de VisagShop en una base vacía,
 conocidos y se conectan con un rol de solo lectura, igual que en producción. Sin
 `TEST_DATABASE_URL`, esas pruebas se omiten y el resto corre normal.
 
-**Resultado actual:** 459 pruebas, 0 fallos (modelo simulado: las pruebas no gastan saldo). La CI
+**Resultado actual:** 488 pruebas, 0 fallos (modelo simulado: las pruebas no gastan saldo). La CI
 usa la imagen `pgvector/pgvector` de PostgreSQL, así que también prueba la búsqueda con vectores,
 y además construye la imagen Docker y comprueba que arranca.
 
@@ -254,6 +261,8 @@ y además construye la imagen Docker y comprueba que arranca.
 6. **Elegir los números con datos.** Con Gemini real, las preguntas de la tienda se parecían a su documento entre 0,68 y 0,78 y las ajenas como mucho 0,59; por eso el umbral es 0,65. Y combiné la búsqueda por significado con la búsqueda por palabras porque cada una falla donde la otra acierta.
 7. **Cuidar el plan gratis.** Render da 750 horas al mes compartidas entre mis proyectos, así que el asistente se duerme. La revisión de salud no toca la base, para no despertar a Neon, y VisagShop despierta al asistente apenas el cliente abre el chat.
 8. **Que siga funcionando sin mí.** Un servicio publicado se puede romper sin cambiar una línea: Google retira el modelo o una publicación instala versiones nuevas de las librerías. Por eso el asistente tiene modelos de respaldo y Docker instala las versiones exactas de `constraints.txt`, las mismas con las que pasan las pruebas.
+9. **Un límite que no puede llegar no protege.** El presupuesto diario estaba en dólares y Gemini gratis siempre suma cero, así que nunca iba a frenar nada. Lo que se gasta de verdad es la cuota de preguntas, y eso es lo que cuento ahora.
+10. **Atacar mi propio asistente antes de corregirlo.** Escribí los ataques como pruebas en `tests/test_ataques.py` y los corrí primero: 18 de 19 encontraron algo.
 
 ## Problemas que tuve y cómo los resolví
 
@@ -272,6 +281,10 @@ y además construye la imagen Docker y comprueba que arranca.
 | Un caso viejo fallaba aunque el asistente respondía bien. | Esperaba que los tenis Jordan no tuvieran tallas, pero la tienda ya las tiene. | Actualicé el caso. |
 | Cada publicación en Render podía instalar versiones distintas de las librerías. | `pyproject.toml` pide versiones mínimas (`>=`), así que `pip` baja la más nueva que exista ese día. | `constraints.txt` fija la versión exacta de cada librería; Docker y las pruebas de GitHub instalan con `-c constraints.txt`. |
 | El asistente dejaría de responder el día que Google retire `gemini-3.6-flash`. | El nombre del modelo estaba fijo en la configuración. | Modelos de respaldo que se prueban solos cuando Google responde 404, con 4 pruebas. |
+| Entrando directo a la API, el límite por hora se podía saltar inventando la dirección de origen. | uvicorn estaba configurado para creerle a cualquiera el encabezado `X-Forwarded-For`, y toma la primera dirección, que es la que escribe el visitante. | Apagué esa opción y uso `CF-Connecting-IP`. En IPv6 cuento toda la red, porque cada casa tiene millones de direcciones. |
+| Varias preguntas al mismo tiempo pasaban todas, y las que fallaban no contaban. | La pregunta se guardaba al final, cuando el modelo ya había respondido. | Una tabla `intentos` guarda cada pregunta antes de llamar al modelo, con un candado de PostgreSQL para que se cuenten de una en una. |
+| Buscar un producto con un carácter nulo daba error 500. | PostgreSQL no acepta ese carácter. | La búsqueda responde 422 con una explicación. |
+| Un cliente podía poner una orden o un enlace como su nombre en un pedido, y lo leía el asistente del administrador. | El nombre llegaba al modelo tal como se escribió. | Se reducen a palabras cortas, y además la respuesta pierde los enlaces que no son de la tienda. |
 
 ## Mantenimiento
 

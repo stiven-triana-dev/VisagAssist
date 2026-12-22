@@ -25,5 +25,5 @@ ENV PORT=8000
 EXPOSE 8000
 
 # Al arrancar: aplica las migraciones de la base propia y levanta la API.
-# --proxy-headers: la IP real del visitante llega por el proxy de Render (X-Forwarded-For).
-CMD ["sh", "-c", "alembic upgrade head && (python -m visagassist.cargar_conocimiento || echo 'No se cargaron los documentos de conocimiento') && exec uvicorn visagassist.api:app --host 0.0.0.0 --port ${PORT} --proxy-headers --forwarded-allow-ips='*'"]
+# La IP real del visitante se toma de CF-Connecting-IP (ver ENCABEZADO_IP_CLIENTE), no de X-Forwarded-For.
+CMD ["sh", "-c", "alembic upgrade head && (python -m visagassist.cargar_conocimiento || echo 'No se cargaron los documentos de conocimiento') && exec uvicorn visagassist.api:app --host 0.0.0.0 --port ${PORT} --no-proxy-headers"]

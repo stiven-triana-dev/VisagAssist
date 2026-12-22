@@ -32,9 +32,18 @@ class Configuracion(BaseSettings):
     limite_hora_invitado: int = Field(default=15, ge=1, alias="LIMITE_HORA_INVITADO")
     limite_hora_cliente: int = Field(default=30, ge=1, alias="LIMITE_HORA_CLIENTE")
     limite_hora_administrador: int = Field(default=60, ge=1, alias="LIMITE_HORA_ADMINISTRADOR")
+    limite_dia_invitados: int = Field(default=150, ge=1, alias="LIMITE_DIA_INVITADOS")
+    limite_dia_total: int = Field(default=200, ge=1, alias="LIMITE_DIA_TOTAL")
+    consultas_por_minuto: int = Field(default=60, ge=1, alias="CONSULTAS_POR_MINUTO")
+    encabezado_ip_cliente: str | None = Field(default=None, alias="ENCABEZADO_IP_CLIENTE")
+    en_render: bool = Field(default=False, alias="RENDER")
     presupuesto_diario_usd: Decimal = Field(
         default=Decimal("1.00"), ge=0, alias="PRESUPUESTO_DIARIO_USD"
     )
+
+    @property
+    def encabezado_ip(self) -> str | None:
+        return self.encabezado_ip_cliente or ("CF-Connecting-IP" if self.en_render else None)
 
     @field_validator("database_url", "database_url_asistente", mode="before")
     @classmethod
@@ -50,6 +59,7 @@ class Configuracion(BaseSettings):
         "gemini_api_key",
         "secreto_identidad",
         "database_url_asistente",
+        "encabezado_ip_cliente",
         mode="before",
     )
     @classmethod

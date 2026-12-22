@@ -1,6 +1,6 @@
 from collections.abc import Iterator
 from dataclasses import asdict
-from datetime import datetime
+from datetime import datetime, timedelta
 from decimal import Decimal
 from functools import lru_cache
 from uuid import UUID, uuid4
@@ -20,6 +20,7 @@ from sqlalchemy import (
     Text,
     Uuid,
     create_engine,
+    delete,
     func,
     insert,
     select,
@@ -31,7 +32,7 @@ from sqlalchemy.orm import Session, sessionmaker
 from visagassist.agente import RespuestaAgente, Turno
 from visagassist.config import obtener_configuracion
 from visagassist.db import preparar_url
-from visagassist.identidad import Identidad
+from visagassist.identidad import Identidad, Rol
 
 metadatos_asistente = MetaData()
 
@@ -72,7 +73,18 @@ mensajes = Table(
     CheckConstraint("autor IN ('usuario', 'asistente')", name="mensajes_autor_valido"),
 )
 
+intentos = Table(
+    "intentos",
+    metadatos_asistente,
+    Column("id", BigInteger, primary_key=True, autoincrement=True),
+    Column("propietario", String(60), nullable=False),
+    Column("rol", String(20), nullable=False),
+    Column("origen", String(64), nullable=False),
+    Column("creado_en", DateTime(timezone=True), nullable=False, server_default=func.now()),
+)
+
 MENSAJES_DE_CONTEXTO = 20
+VIDA_DE_UN_INTENTO = timedelta(days=2)
 
 
 class ConversacionNoEncontrada(LookupError):
@@ -147,19 +159,34 @@ def guardar_intercambio(
     )
 
 
-def preguntas_desde(
-    sesion: Session, desde: datetime, *, propietario: str | None = None, origen: str | None = None
+def intentos_desde(
+    sesion: Session,
+    desde: datetime,
+    *,
+    rol: Rol | None = None,
+    propietario: str | None = None,
+    origen: str | None = None,
 ) -> int:
-    consulta = (
-        select(func.count())
-        .select_from(mensajes.join(conversaciones))
-        .where(mensajes.c.autor == "usuario", mensajes.c.creado_en >= desde)
-    )
+    consulta = select(func.count()).select_from(intentos).where(intentos.c.creado_en >= desde)
+    if rol is not None:
+        consulta = consulta.where(intentos.c.rol == rol.value)
     if propietario is not None:
-        consulta = consulta.where(conversaciones.c.propietario == propietario)
+        consulta = consulta.where(intentos.c.propietario == propietario)
     if origen is not None:
-        consulta = consulta.where(mensajes.c.origen == origen)
+        consulta = consulta.where(intentos.c.origen == origen)
     return int(sesion.scalar(consulta) or 0)
+
+
+def guardar_intento(sesion: Session, quien: Identidad, origen: str, momento: datetime) -> None:
+    sesion.execute(delete(intentos).where(intentos.c.creado_en < momento - VIDA_DE_UN_INTENTO))
+    sesion.execute(
+        insert(intentos).values(
+            propietario=quien.clave_propietario,
+            rol=quien.rol.value,
+            origen=origen,
+            creado_en=momento,
+        )
+    )
 
 
 def gasto_desde(sesion: Session, desde: datetime) -> Decimal:

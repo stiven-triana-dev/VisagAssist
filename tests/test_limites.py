@@ -11,7 +11,7 @@ from sqlalchemy.orm import Session
 from conftest import SECRETO_PRUEBAS
 from simulado import ClaudeSimulado, texto
 from visagassist import api
-from visagassist.historial import conversaciones, mensajes
+from visagassist.historial import conversaciones, intentos, mensajes
 from visagassist.identidad import Identidad, Rol, emitir_pase
 from visagassist.limites import Limites, huella_origen, inicio_del_dia
 
@@ -23,9 +23,11 @@ ANDRES = Identidad(Rol.CLIENTE, UUID("11111111-1111-4111-8111-111111111111"))
 @pytest.fixture(autouse=True)
 def historial_vacio(sesion_asistente: Session) -> Iterator[None]:
     sesion_asistente.execute(delete(conversaciones))
+    sesion_asistente.execute(delete(intentos))
     sesion_asistente.commit()
     yield
     sesion_asistente.execute(delete(conversaciones))
+    sesion_asistente.execute(delete(intentos))
     sesion_asistente.commit()
 
 
@@ -95,15 +97,10 @@ def test_solo_cuentan_las_preguntas_de_la_ultima_hora(
     limites(invitado=1)
     con_origen("200.1.1.1")
     huella = huella_origen("200.1.1.1", SECRETO_PRUEBAS)
-    conversacion = uuid4()
     sesion_asistente.execute(
-        insert(conversaciones).values(id=conversacion, propietario="invitado:-", rol="invitado")
-    )
-    sesion_asistente.execute(
-        insert(mensajes).values(
-            conversacion_id=conversacion,
-            autor="usuario",
-            texto="vieja",
+        insert(intentos).values(
+            propietario="invitado:-",
+            rol="invitado",
             origen=huella,
             creado_en=datetime.now(UTC) - timedelta(hours=2),
         )

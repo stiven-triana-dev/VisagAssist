@@ -8,6 +8,7 @@ from fastapi import Depends, FastAPI, Header, HTTPException, Query, Request, Res
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field, field_validator
 from sqlalchemy import text
+from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
 from visagassist import __version__, historial, limites
@@ -195,6 +196,18 @@ class RespuestaChat(BaseModel):
     uso: UsoChat
 
 
+def _borrar_conversaciones_vencidas(sesion: Session) -> None:
+    dias = obtener_configuracion().dias_conversaciones
+    try:
+        borradas = historial.borrar_vencidas(sesion, dias)
+    except SQLAlchemyError as error:
+        sesion.rollback()
+        registro_log.warning("No se pudieron borrar las conversaciones vencidas: %s", error)
+        return
+    if borradas:
+        registro_log.info("Conversaciones borradas por tener más de %s días: %s", dias, borradas)
+
+
 @app.post("/api/v1/chat", tags=["Chat"], summary="Hacer una pregunta al asistente")
 def chat(
     peticion: PeticionChat,
@@ -205,7 +218,8 @@ def chat(
     reglas: Annotated[limites.Limites, Depends(obtener_limites)],
     origen: Annotated[str, Depends(obtener_origen)],
 ) -> RespuestaChat:
-    limites.reservar(sesion_asistente, quien, origen, reglas)
+    if limites.reservar(sesion_asistente, quien, origen, reglas):
+        _borrar_conversaciones_vencidas(sesion_asistente)
 
     contexto = []
     conversacion_id = peticion.conversacion_id

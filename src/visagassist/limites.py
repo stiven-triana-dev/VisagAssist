@@ -57,7 +57,7 @@ def reservar(
     origen: str,
     limites: Limites,
     ahora: datetime | None = None,
-) -> None:
+) -> bool:
     momento = ahora or datetime.now(UTC)
 
     hoy = inicio_del_dia(momento)
@@ -77,7 +77,8 @@ def reservar(
             int(VENTANA.total_seconds()),
         )
 
-    if historial.intentos_desde(sesion, hoy) >= limites.dia_total:
+    hechas_hoy = historial.intentos_desde(sesion, hoy)
+    if hechas_hoy >= limites.dia_total:
         raise _limite_del_dia(hoy, momento)
     if (
         quien.rol is Rol.INVITADO
@@ -87,3 +88,4 @@ def reservar(
 
     historial.guardar_intento(sesion, quien, origen, momento)
     sesion.commit()
+    return hechas_hoy == 0

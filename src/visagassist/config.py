@@ -34,6 +34,7 @@ class Configuracion(BaseSettings):
     limite_hora_administrador: int = Field(default=60, ge=1, alias="LIMITE_HORA_ADMINISTRADOR")
     limite_dia_invitados: int = Field(default=150, ge=1, alias="LIMITE_DIA_INVITADOS")
     limite_dia_total: int = Field(default=200, ge=1, alias="LIMITE_DIA_TOTAL")
+    dias_conversaciones: int = Field(default=90, ge=7, alias="DIAS_CONVERSACIONES")
     consultas_por_minuto: int = Field(default=60, ge=1, alias="CONSULTAS_POR_MINUTO")
     encabezado_ip_cliente: str | None = Field(default=None, alias="ENCABEZADO_IP_CLIENTE")
     en_render: bool = Field(default=False, alias="RENDER")

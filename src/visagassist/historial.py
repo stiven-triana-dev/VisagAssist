@@ -189,6 +189,16 @@ def guardar_intento(sesion: Session, quien: Identidad, origen: str, momento: dat
     )
 
 
+def borrar_vencidas(sesion: Session, dias: int) -> int:
+    vencidas = sesion.scalars(
+        delete(conversaciones)
+        .where(conversaciones.c.actualizada_en < func.now() - timedelta(days=dias))
+        .returning(conversaciones.c.id)
+    ).all()
+    sesion.commit()
+    return len(vencidas)
+
+
 def gasto_desde(sesion: Session, desde: datetime) -> Decimal:
     total = sesion.scalar(
         select(func.coalesce(func.sum(mensajes.c.costo_usd), 0)).where(

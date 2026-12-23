@@ -60,6 +60,7 @@ lista cerrada y darle argumentos; cada herramienta es una consulta fija y parame
 | Límites de uso | Preguntas por hora (invitados por huella HMAC de su red, clientes por cuenta), 200 preguntas al día en total con máximo 150 de invitados, y presupuesto diario en dólares. Cada pregunta se cuenta antes de llamar al modelo; al pasarse responde 429 con `Retry-After` |
 | Enlaces | La respuesta solo conserva enlaces de la tienda; los demás se quitan |
 | Datos escritos por clientes | El nombre y la ciudad de un pedido llegan al asistente del administrador solo como palabras cortas, sin símbolos ni enlaces |
+| Conversaciones viejas | Se borran a los 90 días del último mensaje, con la primera pregunta de cada día; si el borrado falla, el chat responde igual |
 | Consultas directas | 60 por minuto desde una misma red, y peticiones de máximo 10 KB |
 
 Hay pruebas para cada barrera. En `tests/test_seguridad.py` un Claude simulado *obedece* al
@@ -214,6 +215,8 @@ La dirección de cada visitante sale de `CF-Connecting-IP`, que llena Cloudflare
 configura con `ENCABEZADO_IP_CLIENTE`. Los límites se cambian con `LIMITE_DIA_INVITADOS`,
 `LIMITE_DIA_TOTAL` y `CONSULTAS_POR_MINUTO`.
 
+Cada conversación se borra a los 90 días de su último mensaje (`DIAS_CONVERSACIONES`, mínimo 7).
+
 ## Pruebas
 
 ```bash
@@ -227,7 +230,7 @@ Las pruebas de integración crean la estructura de VisagShop en una base vacía,
 conocidos y se conectan con un rol de solo lectura, igual que en producción. Sin
 `TEST_DATABASE_URL`, esas pruebas se omiten y el resto corre normal.
 
-**Resultado actual:** 488 pruebas, 0 fallos (modelo simulado: las pruebas no gastan saldo). La CI
+**Resultado actual:** 495 pruebas, 0 fallos (modelo simulado: las pruebas no gastan saldo). La CI
 usa la imagen `pgvector/pgvector` de PostgreSQL, así que también prueba la búsqueda con vectores,
 y además construye la imagen Docker y comprueba que arranca.
 
@@ -263,6 +266,7 @@ y además construye la imagen Docker y comprueba que arranca.
 8. **Que siga funcionando sin mí.** Un servicio publicado se puede romper sin cambiar una línea: Google retira el modelo o una publicación instala versiones nuevas de las librerías. Por eso el asistente tiene modelos de respaldo y Docker instala las versiones exactas de `constraints.txt`, las mismas con las que pasan las pruebas.
 9. **Un límite que no puede llegar no protege.** El presupuesto diario estaba en dólares y Gemini gratis siempre suma cero, así que nunca iba a frenar nada. Lo que se gasta de verdad es la cuota de preguntas, y eso es lo que cuento ahora.
 10. **Atacar mi propio asistente antes de corregirlo.** Escribí los ataques como pruebas en `tests/test_ataques.py` y los corrí primero: 18 de 19 encontraron algo.
+11. **Guardar solo lo necesario.** Las conversaciones se quedaban para siempre, y una persona puede escribir su teléfono en el chat. Ahora se borran solas. No usé un programa aparte porque el plan gratis de Render se duerme: el borrado va con la primera pregunta del día.
 
 ## Problemas que tuve y cómo los resolví
 
